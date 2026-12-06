@@ -55,6 +55,26 @@ Routing convention to remember: in `src/app/`, folder structure = URL structure.
 - [ ] Clean up leftover test scripts (`scripts/test_query.py`, `scripts/test_data_api.py`) and stray test rows created during development.
 - [ ] Decide on hosting (Vercel is the natural fit for Next.js — zero-config deploys, runs the API routes as serverless functions).
 - [ ] Polish: styling, slug-collision retry logic, loading/error states on the frontend.
+- [ ] Clean up `.env`/`.env.local` — only `DATABASE_URL` is actually read by the app; everything else (`AWS_*`, `NEON_*`, `DB_USER_DATABASE_URL`) is unused, auto-injected by Neon's CLI/console integration.
+
+## Feature ideas (brainstormed, not started)
+Small, same-stack:
+- QR code generation per short link
+- Custom slugs (user-chosen instead of random, with uniqueness check)
+- Link expiration (`expiresAt` field, redirect handler checks it)
+- Click analytics charts (aggregate clicks per day via Prisma `groupBy`)
+
+Medium, new concepts:
+- Authentication (scope links to a user — best single next step, finally uses JWT/session concepts discussed earlier)
+- Rate limiting on `POST /api/links`
+- Geolocation on clicks (IP → country/city via a free geolocation API)
+
+Bigger, new territory:
+- Real-time dashboard (WebSockets/SSE, live click count updates)
+- Public API with API keys for programmatic link creation
+- Browser extension that shortens the current tab via the existing API
+
+Recommended next scope: custom slugs + link expiration together — both touch the schema, both small enough for one sitting.
 
 ## Verification plan
 - `npm run dev`, open `http://localhost:3000`
@@ -73,3 +93,8 @@ Routing convention to remember: in `src/app/`, folder structure = URL structure.
 - Neon's Data API (PostgREST-based, auto-generated REST over Postgres) was explored as an alternative to Prisma but abandoned: it requires a signed JWT even for "anonymous" requests, and Neon's Managed Better Auth has no documented raw-REST path to mint one without pulling in their JS SDK — not worth it for a no-auth learning project. The app uses direct Postgres connections (via Prisma) instead.
 - Several real Neon credentials got pasted into chat/terminal output during debugging and were rotated (`neon roles reset-password`). If continuing this project, double check no stale `.env.local` values trace back to credentials shown in old chat transcripts.
 - A `test` role (console-created, broad createrole/createdb privileges) and a `db_user` role exist in Neon alongside `neondb_owner` — leftover from direct-connection experiments. Neither is scoped down; don't expose either publicly without first creating a properly least-privileged role.
+- Added `.env.example` (committed) listing only `DATABASE_URL`, confirmed via grep to be the only env var the app code actually reads. `.env`/`.env.local` still carry extra unused Neon-auto-injected vars (`AWS_*`, `NEON_BRANCH*`, `NEON_REALTIME_*`, `DATABASE_URL_UNPOOLED`, `DB_USER_DATABASE_URL`) — safe to delete, not yet done (see checklist above).
+- **`.env` vs `.env.local` load differently**: the Next.js dev server (`npm run dev`) follows Next's own precedence (`.env.local` overrides `.env`). But `prisma7.config.ts` just does `import "dotenv/config"`, and plain `dotenv` only loads `.env` by default — it does **not** pick up `.env.local`. So the running app and the Prisma CLI (`migrate`, `generate`) are currently reading `DATABASE_URL` from two different files. They happen to hold the same value right now, but this is a latent split-brain risk if they're ever edited independently and not kept in sync.
+- `package.json`'s `build` script was fixed to `"prisma generate && next build"` (was just `"next build"`) — needed because `src/generated/prisma` is gitignored and nothing else would regenerate it on a fresh checkout (e.g. a Vercel deploy). Committed in `c64ccfa1`.
+- No hosting/deploy has actually happened yet — everything has only ever run via `npm run dev` on localhost. Vercel is the recommended target when that's done, but nothing is connected or configured.
+- See "Feature ideas" section above for brainstormed next-step features; no implementation started on any of them.
