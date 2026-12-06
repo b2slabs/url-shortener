@@ -1,69 +1,85 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
+
+import { useEffect, useState } from "react";
+
+type Link = {
+  id: number;
+  slug: string;
+  url: string;
+  createdAt: string;
+  _count: { clicks: number };
+};
 
 export default function Home() {
+  const [url, setUrl] = useState("");
+  const [links, setLinks] = useState<Link[]>([]);
+
+  async function loadLinks() {
+    const res = await fetch("/api/links");
+    const data = await res.json();
+    setLinks(data);
+  }
+
+  useEffect(() => {
+    loadLinks();
+  }, []);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await fetch("/api/links", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    setUrl("");
+    loadLinks();
+  }
+
+  function copyToClipboard(slug: string) {
+    const shortUrl = `${window.location.origin}/${slug}`;
+    navigator.clipboard.writeText(shortUrl);
+  }
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <div style={{ maxWidth: 600, margin: "40px auto", padding: "0 16px" }}>
+      <h1>URL Shortener</h1>
+
+      <form onSubmit={handleSubmit} style={{ display: "flex", gap: 8, marginBottom: 32 }}>
+        <input
+          type="url"
+          required
+          placeholder="https://example.com/long/path"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          style={{ flex: 1, padding: 8 }}
         />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+        <button type="submit">Shorten</button>
+      </form>
+
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr>
+            <th style={{ textAlign: "left" }}>Short link</th>
+            <th style={{ textAlign: "left" }}>Destination</th>
+            <th style={{ textAlign: "left" }}>Clicks</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {links.map((link) => (
+            <tr key={link.id}>
+              <td>
+                <a href={`/links/${link.slug}`}>/{link.slug}</a>
+              </td>
+              <td>{link.url}</td>
+              <td>{link._count.clicks}</td>
+              <td>
+                <button onClick={() => copyToClipboard(link.slug)}>Copy</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

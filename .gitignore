@@ -2,3 +2,16 @@
 node_modules/
 .env.local
 .direnv/
+
+/src/generated/prisma
+
+# Prisma's postinstall agent-skill sync (not used; see NOTES.md)
+.agents/
+.claude/
+.cursor/
+.devin/
+skills-lock.json
+
+# editor swap/undo files
+*.un~
+*.swp

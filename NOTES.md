@@ -42,14 +42,19 @@ Routing convention to remember: in `src/app/`, folder structure = URL structure.
 
 ## Progress so far
 - [x] Scaffolded Next.js project with `create-next-app` (TypeScript, App Router, ESLint, no Tailwind, `src/` dir, `@/*` import alias). Git repo auto-initialized by the scaffold tool.
-- [ ] Create hosted Postgres DB (Neon or Supabase) — **user action, blocking next step.** User needs to sign up, create a project, and provide the `DATABASE_URL` connection string.
-- [ ] Install Prisma (`npm install prisma @prisma/client`, `npx prisma init`)
-- [ ] Write `prisma/schema.prisma` with `Link`/`Click` models above
-- [ ] Run `npx prisma migrate dev --name init`
-- [ ] Implement `app/api/links/route.ts` and `app/api/links/[slug]/route.ts`
-- [ ] Implement redirect handler `app/[slug]/route.ts`
-- [ ] Build `/` and `/links/[slug]` frontend pages, wire to REST endpoints via `fetch`
-- [ ] Manual end-to-end test (see Verification below)
+- [x] Created hosted Postgres DB on Neon (project `url-shortner`, branch `production`). `DATABASE_URL` lives in `.env.local` (gitignored).
+- [x] Installed Prisma, pinned to `7.10.1` (npm's `latest` tag pointed at an unstable `8.0.0-rc` platform-migration release — avoid upgrading without checking `npm view prisma dist-tags` first).
+- [x] Wrote `prisma/schema.prisma` with `Link`/`Click` models (see above), including `Click.link` relation.
+- [x] Ran `npx prisma migrate dev --name init` — tables live in Neon.
+- [x] Implemented `src/app/api/links/route.ts` (`GET`/`POST`) and `src/app/api/links/[slug]/route.ts` (`GET`).
+- [x] Implemented redirect handler `src/app/[slug]/route.ts` — looks up slug, records a `Click` (referrer/user-agent), redirects.
+- [x] Built `/` (form + link list + copy button) and `/links/[slug]` (analytics detail) frontend pages, wired via `fetch`.
+- [x] Manual end-to-end test passed: create via UI, visit short link, redirect works, click count/history updates.
+
+## Next possible steps (not started)
+- [ ] Clean up leftover test scripts (`scripts/test_query.py`, `scripts/test_data_api.py`) and stray test rows created during development.
+- [ ] Decide on hosting (Vercel is the natural fit for Next.js — zero-config deploys, runs the API routes as serverless functions).
+- [ ] Polish: styling, slug-collision retry logic, loading/error states on the frontend.
 
 ## Verification plan
 - `npm run dev`, open `http://localhost:3000`
@@ -62,3 +67,9 @@ Routing convention to remember: in `src/app/`, folder structure = URL structure.
 - There is an unrelated empty folder at `/home/b2slabs/Documents/mern-app` (just a bare `git init`, no files) — leftover from earlier discussion, not part of this project. Don't reuse it.
 - The original plan file for this build lives at `/home/b2slabs/.claude/plans/is-that-mern-or-declarative-waffle.md` on the user's machine (outside this repo) if fuller planning context/rationale is needed.
 - User's mode of working: wants explanations of *why*, not just *what* — prefer walking through steps together over batch-executing them silently.
+- User runs all CLI/shell commands themselves (installs, migrations, deploys, curl tests) — assistant writes code files but does not execute commands on the user's behalf. See memory `feedback_user_runs_commands`.
+- This machine is NixOS (flake + home-manager at `~/.dotfiles`). Global npm installs (`npm install -g`) fail — the Nix store is read-only. Project deps are local only.
+- Prisma's engine binaries have no NixOS build; precompiled-engine downloads 404. Fixed via a project-level `flake.nix` + `.envrc` (direnv) that provides `nixpkgs.prisma-engines` and sets `PRISMA_*_BINARY` env vars. Run `direnv allow` once per clone; `direnv reload` after editing `flake.nix`.
+- Neon's Data API (PostgREST-based, auto-generated REST over Postgres) was explored as an alternative to Prisma but abandoned: it requires a signed JWT even for "anonymous" requests, and Neon's Managed Better Auth has no documented raw-REST path to mint one without pulling in their JS SDK — not worth it for a no-auth learning project. The app uses direct Postgres connections (via Prisma) instead.
+- Several real Neon credentials got pasted into chat/terminal output during debugging and were rotated (`neon roles reset-password`). If continuing this project, double check no stale `.env.local` values trace back to credentials shown in old chat transcripts.
+- A `test` role (console-created, broad createrole/createdb privileges) and a `db_user` role exist in Neon alongside `neondb_owner` — leftover from direct-connection experiments. Neither is scoped down; don't expose either publicly without first creating a properly least-privileged role.

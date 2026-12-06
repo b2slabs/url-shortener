@@ -15,6 +15,7 @@
           pkgs.nodejs_24
           pkgs.prisma-engines
           pkgs.openssl
+          (pkgs.python3.withPackages (ps: [ ps.psycopg2 ps.python-dotenv ps.requests ]))
         ];
 
         # Prisma's precompiled engine downloads don't have NixOS builds;
